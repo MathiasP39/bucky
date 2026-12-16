@@ -1,0 +1,26 @@
+# Secrets et configuration locale
+secrets
+*.cnf
+!*.example.cnf
+.env
+.env.*
+
+# Binaires (make build)
+bin/
+/bucky
+
+# Logs (tea.LogToFile)
+debug.log
+*.log
+
+# Tests et couverture
+*.test
+*.out
+coverage.*
+
+# Éditeurs et OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
