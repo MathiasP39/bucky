@@ -2,8 +2,6 @@
 
 Bucky est un client S3 en interface terminal (TUI), écrit en Go.
 
-> ⚠️ **Projet généré par IA** : le code de ce projet a été généré avec l'aide d'une intelligence artificielle.
-
 ## Lancement
 
 Démarrer un serveur S3 local (MinIO) :
