@@ -21,14 +21,34 @@ type Endpoint struct {
 	Buckets   []string `json:"buckets"` // si non vide : buckets affichés, sans les lister sur le serveur
 }
 
-// Config contient la liste des endpoints, dans l'ordre du fichier.
+// Parameters regroupe les réglages de l'application (parameters.cnf).
+type Parameters struct {
+	StyledBuckets bool `json:"styled-buckets"` // dessine un seau devant chaque bucket
+}
+
+// defaultParameters s'applique aux clés absentes de parameters.cnf,
+// ou à tout le fichier s'il n'existe pas.
+var defaultParameters = Parameters{StyledBuckets: true}
+
+// Config contient la liste des endpoints, dans l'ordre du fichier, et les
+// paramètres de l'application.
 type Config struct {
 	Endpoints []Endpoint
 	Default   int // index de l'endpoint affiché au démarrage
+	Params    Parameters
 }
 
-// envConfig permet d'utiliser un autre fichier de configuration.
-const envConfig = "BUCKY_CONFIG"
+// envConfigDir permet d'utiliser un autre dossier de configuration.
+const envConfigDir = "BUCKY_CONFIG_DIR"
+
+// Fichiers du dossier de configuration.
+const (
+	endpointsFile  = "endpoints.cnf"
+	parametersFile = "parameters.cnf"
+	legacyFile     = "config.cnf" // ancien nom de endpoints.cnf, encore lu
+)
+
+const exampleParameters = `styled-buckets: true   # seaux dessinés dans la liste des buckets`
 
 const exampleConfig = `default: "local"   # optionnel, sinon le premier
 
@@ -45,28 +65,38 @@ endpoints:
         ssl: true
         buckets: ["photos", "backups"]   # optionnel`
 
-// ConfigPath renvoie le chemin du fichier de configuration :
-// $BUCKY_CONFIG, sinon ~/.config/bucky/config.cnf.
-func ConfigPath() (string, error) {
-	if p := os.Getenv(envConfig); p != "" {
+// ConfigDir renvoie le dossier de configuration :
+// $BUCKY_CONFIG_DIR, sinon ~/.config/bucky.
+func ConfigDir() (string, error) {
+	if p := os.Getenv(envConfigDir); p != "" {
 		return p, nil
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "bucky", "config.cnf"), nil
+	return filepath.Join(dir, "bucky"), nil
 }
 
-// LoadConfig lit et valide le fichier de configuration.
+// LoadConfig lit et valide endpoints.cnf (obligatoire) et parameters.cnf
+// (facultatif).
 func LoadConfig() (Config, error) {
-	path, err := ConfigPath()
+	dir, err := ConfigDir()
 	if err != nil {
 		return Config{}, err
 	}
+
+	path := filepath.Join(dir, endpointsFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return Config{}, fmt.Errorf("fichier de configuration absent.\n\nCrée %s :\n\n%s", path, exampleConfig)
+		// Ancien nom du fichier des endpoints.
+		legacy := filepath.Join(dir, legacyFile)
+		if d, lerr := os.ReadFile(legacy); lerr == nil {
+			path, data, err = legacy, d, nil
+		}
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return Config{}, fmt.Errorf("fichier des endpoints absent.\n\nCrée %s :\n\n%s", path, exampleConfig)
 	}
 	if err != nil {
 		return Config{}, err
@@ -75,7 +105,39 @@ func LoadConfig() (Config, error) {
 	if err != nil {
 		return cfg, fmt.Errorf("%s : %w\n\nExemple :\n\n%s", path, err, exampleConfig)
 	}
+
+	path = filepath.Join(dir, parametersFile)
+	cfg.Params = defaultParameters
+	data, err = os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, err
+	}
+	if cfg.Params, err = parseParameters(data); err != nil {
+		return cfg, fmt.Errorf("%s : %w\n\nExemple :\n\n%s", path, err, exampleParameters)
+	}
 	return cfg, nil
+}
+
+// parseParameters décode parameters.cnf ; les clés absentes gardent leur
+// valeur par défaut, les clés inconnues sont refusées.
+func parseParameters(data []byte) (Parameters, error) {
+	params := defaultParameters
+	raw, err := cnfjson.ToJSON(data, nil)
+	if err != nil {
+		return params, err
+	}
+	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+		return params, nil // fichier vide ou seulement des commentaires
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&params); err != nil {
+		return params, err
+	}
+	return params, nil
 }
 
 // parseConfig décode un document cnf ; les clés inconnues sont refusées

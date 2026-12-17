@@ -95,7 +95,7 @@ func NewApp(cfg Config) (*App, error) {
 			name:    ep.Name,
 			host:    ep.Endpoint,
 			client:  client,
-			buckets: newBucketListPage(client, ep),
+			buckets: newBucketListPage(client, ep, cfg.Params),
 		})
 	}
 	a.current = a.tab().buckets

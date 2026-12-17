@@ -14,7 +14,12 @@ Démarrer un serveur S3 local (MinIO) :
 docker compose up -d
 ```
 
-Configurer les endpoints dans `~/.config/bucky/config.cnf` (format [cnf](https://github.com/canonical/cnf)) :
+La configuration se trouve dans `~/.config/bucky/` (format [cnf](https://github.com/canonical/cnf)), répartie en deux fichiers :
+
+- `endpoints.cnf` (obligatoire) : les serveurs S3 et leurs identifiants ;
+- `parameters.cnf` (facultatif) : les réglages de l'application.
+
+### `endpoints.cnf`
 
 ```cnf
 default: "local"   # optionnel : endpoint affiché au démarrage (sinon le premier)
@@ -35,7 +40,21 @@ endpoints:
 
 Les endpoints apparaissent en onglets, dans l'ordre du fichier ; `shift+tab` passe directement à l'endpoint suivant ; `tab` ouvre une fenêtre pour en choisir un (`↑`/`↓` puis `enter`, ou directement son numéro `1`-`9`). Avec `buckets`, seuls ces buckets sont affichés (utile quand les identifiants n'ont pas le droit de lister les buckets) et la création/suppression de buckets est désactivée.
 
-L'ancien format (un seul endpoint à la racine du fichier) reste accepté. `BUCKY_CONFIG` permet d'utiliser un autre fichier.
+L'ancien format (un seul endpoint à la racine du fichier) reste accepté, ainsi que l'ancien nom `config.cnf` si `endpoints.cnf` est absent. `BUCKY_CONFIG_DIR` permet d'utiliser un autre dossier de configuration.
+
+### `parameters.cnf`
+
+Toutes les clés sont facultatives ; une clé absente garde sa valeur par défaut.
+
+```cnf
+styled-buckets: true   # dessine un seau coloré devant chaque bucket (défaut : true)
+```
+
+| Clé | Défaut | Effet |
+|---|---|---|
+| `styled-buckets` | `true` | Affichage stylisé de la liste des buckets, avec un seau par bucket. `false` revient à la liste simple. |
+
+### Démarrage
 
 Lancer le client :
 
