@@ -8,13 +8,22 @@ import (
 	"testing"
 )
 
+// writeFiles crée un dossier de configuration contenant les fichiers donnés
+// (nom → contenu) et le désigne par BUCKY_CONFIG_DIR.
+func writeFiles(t *testing.T, files map[string]string) {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv(envConfigDir, dir)
+}
+
 func writeConfig(t *testing.T, content string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "config.cnf")
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(envConfig, path)
+	writeFiles(t, map[string]string{endpointsFile: content})
 }
 
 func TestLoadConfigEndpoints(t *testing.T) {
@@ -43,6 +52,7 @@ endpoints:
 			{Name: "local", Endpoint: "localhost:9000", AccessKey: "AK2", SecretKey: "SK2"},
 		},
 		Default: 1,
+		Params:  defaultParameters,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Fatalf("got %+v, want %+v", cfg, want)
@@ -111,8 +121,67 @@ func TestLoadConfigErrors(t *testing.T) {
 		})
 	}
 
-	t.Setenv(envConfig, filepath.Join(t.TempDir(), "absent.cnf"))
+	t.Setenv(envConfigDir, t.TempDir())
 	if _, err := LoadConfig(); err == nil || !strings.Contains(err.Error(), "endpoints:") {
 		t.Fatalf("le message doit donner un exemple : %v", err)
 	}
 }
+
+const minimalEndpoints = "endpoints:\n    local:\n        endpoint: \"x\"\n        access-key: \"a\"\n        secret-key: \"b\"\n"
+
+func TestLoadConfigLegacyFileName(t *testing.T) {
+	writeFiles(t, map[string]string{legacyFile: minimalEndpoints})
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Endpoints) != 1 || cfg.Endpoints[0].Name != "local" {
+		t.Fatalf("got %+v", cfg)
+	}
+}
+
+func TestLoadParameters(t *testing.T) {
+	cases := map[string]struct {
+		content *string // nil : fichier absent
+		want    Parameters
+	}{
+		"absent":    {nil, defaultParameters},
+		"vide":      {ptr("# rien\n"), defaultParameters},
+		"désactivé": {ptr("styled-buckets: false\n"), Parameters{StyledBuckets: false}},
+		"activé":    {ptr("styled-buckets: true\n"), Parameters{StyledBuckets: true}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			files := map[string]string{endpointsFile: minimalEndpoints}
+			if c.content != nil {
+				files[parametersFile] = *c.content
+			}
+			writeFiles(t, files)
+			cfg, err := LoadConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Params != c.want {
+				t.Fatalf("got %+v, want %+v", cfg.Params, c.want)
+			}
+		})
+	}
+}
+
+func TestLoadParametersErrors(t *testing.T) {
+	for name, content := range map[string]string{
+		"clé inconnue": "styled_buckets: true\n",
+		"mauvais type": "styled-buckets: \"oui\"\n",
+		"syntaxe":      "styled-buckets true",
+	} {
+		t.Run(name, func(t *testing.T) {
+			writeFiles(t, map[string]string{endpointsFile: minimalEndpoints, parametersFile: content})
+			_, err := LoadConfig()
+			if err == nil || !strings.Contains(err.Error(), parametersFile) {
+				t.Fatalf("erreur mentionnant %s attendue : %v", parametersFile, err)
+			}
+		})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

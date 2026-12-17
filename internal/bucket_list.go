@@ -52,12 +52,16 @@ var bucketKeys = []key.Binding{
 // fixedBucketKeys : sans création ni suppression, la liste venant de la configuration.
 var fixedBucketKeys = []key.Binding{bucketKeys[0], bucketKeys[3], bucketKeys[4]}
 
-func newBucketListPage(client *minio.Client, ep Endpoint) *bucketListPage {
+func newBucketListPage(client *minio.Client, ep Endpoint, params Parameters) *bucketListPage {
 	keys := bucketKeys
 	if ep.Buckets != nil {
 		keys = fixedBucketKeys
 	}
-	return &bucketListPage{client: client, fixed: ep.Buckets, list: newList("Buckets", keys)}
+	l := newList("Buckets", keys)
+	if params.StyledBuckets {
+		l.SetDelegate(bucketDelegate{})
+	}
+	return &bucketListPage{client: client, fixed: ep.Buckets, list: l}
 }
 
 func (p *bucketListPage) Init() tea.Cmd {
