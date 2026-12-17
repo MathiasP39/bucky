@@ -5,10 +5,10 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-// NewClient crée le client S3 à partir de la configuration.
-func NewClient(cfg Config) (*minio.Client, error) {
-	return minio.New(cfg.Endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: cfg.SSL,
+// NewClient crée le client S3 d'un endpoint.
+func NewClient(ep Endpoint) (*minio.Client, error) {
+	return minio.New(ep.Endpoint, &minio.Options{
+		Creds:  credentials.NewStaticV4(ep.AccessKey, ep.SecretKey, ""),
+		Secure: ep.SSL,
 	})
 }

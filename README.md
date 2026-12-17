@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Bucky" width="200">
+</p>
+
 # Bucky
 
 Bucky est un client S3 en interface terminal (TUI), écrit en Go.
@@ -10,16 +14,28 @@ Démarrer un serveur S3 local (MinIO) :
 docker compose up -d
 ```
 
-Configurer la connexion dans `~/.config/bucky/config.cnf` (format [cnf](https://github.com/canonical/cnf)) :
+Configurer les endpoints dans `~/.config/bucky/config.cnf` (format [cnf](https://github.com/canonical/cnf)) :
 
 ```cnf
-endpoint: "localhost:9000"
-access-key: "VOTRE_CLE"
-secret-key: "VOTRE_SECRET"
-ssl: false
+default: "local"   # optionnel : endpoint affiché au démarrage (sinon le premier)
+
+endpoints:
+    local:
+        endpoint: "localhost:9000"
+        access-key: "minioadmin"
+        secret-key: "minioadmin"
+        ssl: false
+    prod:
+        endpoint: "s3.example.com"
+        access-key: "VOTRE_CLE"
+        secret-key: "VOTRE_SECRET"
+        ssl: true
+        buckets: ["photos", "backups"]   # optionnel
 ```
 
-Chaque valeur peut être remplacée par une variable d'environnement : `BUCKY_ENDPOINT`, `BUCKY_ACCESS_KEY`, `BUCKY_SECRET_KEY`, `BUCKY_SSL`. `BUCKY_CONFIG` permet d'utiliser un autre fichier.
+Les endpoints apparaissent en onglets, dans l'ordre du fichier ; `shift+tab` passe directement à l'endpoint suivant ; `tab` ouvre une fenêtre pour en choisir un (`↑`/`↓` puis `enter`, ou directement son numéro `1`-`9`). Avec `buckets`, seuls ces buckets sont affichés (utile quand les identifiants n'ont pas le droit de lister les buckets) et la création/suppression de buckets est désactivée.
+
+L'ancien format (un seul endpoint à la racine du fichier) reste accepté. `BUCKY_CONFIG` permet d'utiliser un autre fichier.
 
 Lancer le client :
 
@@ -34,6 +50,8 @@ Prérequis : Go 1.27.5 (`gvm use go1.27.5`).
 | Touche | Action |
 |---|---|
 | `enter` | Ouvrir le bucket sélectionné |
+| `tab` | Choisir l'endpoint |
+| `shift+tab` | Passer à l'endpoint suivant |
 | `a` | Créer un bucket (`enter` valide, `esc` annule) |
 | `esc` / `backspace` | Revenir à la liste des buckets |
 | `u` | (Dans un bucket) Uploader un fichier local |

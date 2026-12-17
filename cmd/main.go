@@ -22,7 +22,7 @@ func run() error {
 		return err
 	}
 
-	client, err := internal.NewClient(cfg)
+	app, err := internal.NewApp(cfg)
 	if err != nil {
 		return err
 	}
@@ -33,6 +33,6 @@ func run() error {
 	}
 	defer f.Close()
 
-	_, err = tea.NewProgram(internal.NewApp(client)).Run()
+	_, err = tea.NewProgram(app).Run()
 	return err
 }
